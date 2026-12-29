@@ -305,10 +305,9 @@ public final class SearchIndex: Sendable {
         // Pasted characters are looked up as themselves. Matching runs on the
         // raw query, before any case or accent folding.
         let hasNonASCII = query.utf8.contains { $0 >= 0x80 }
-        // A single catalog entry can have an ASCII base, as in a digit keycap.
-        // Keep ordinary mixed text on the word-search path.
-        if hasNonASCII, !SearchText.containsASCIIAlphanumeric(query)
-            || (query.count == 1 && catalog.index(of: query) != nil) {
+        // Even a keycap with an ASCII base is one character. If its exact
+        // spelling is absent, let literal lookup fall back to its scalars.
+        if hasNonASCII, !SearchText.containsASCIIAlphanumeric(query) || query.count == 1 {
             special.append(contentsOf: literalCandidates(query, outside: &outside))
             return finish(special, outside: outside, options: options)
         }

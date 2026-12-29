@@ -130,6 +130,27 @@ final class BundledCatalogTests: XCTestCase {
         }
     }
 
+    func testUnlistedDigitKeycapsFallBackToTheirScalars() {
+        for digit in 0...9 {
+            // The catalogue lists the emoji form with a variation selector.
+            let text = "\(digit)\u{20E3}"
+            let emoji = "\(digit)\u{FE0F}\u{20E3}"
+            XCTAssertNil(catalog.index(of: text))
+            let hits = index.search(text, options: SearchOptions(limit: 2))
+            XCTAssertEqual(hits.map { $0.entry.string.exact }, [String(digit).exact, "\u{20E3}".exact])
+            XCTAssertTrue(hits.allSatisfy { $0.tier == .literal })
+            XCTAssertEqual(index.search(emoji).first?.entry.string.exact, emoji.exact)
+        }
+    }
+
+    func testDigitAndMixedWordQueriesStillFindNames() {
+        for query in ["1", "keycap 1", "café"] {
+            let hits = index.search(query)
+            XCTAssertFalse(hits.isEmpty, query)
+            XCTAssertNotEqual(hits.first?.tier, .literal, query)
+        }
+    }
+
     func testExplicitCodePointGivesExactlyThatCharacter() {
         XCTAssertEqual(index.search("U+2192").map(\.entry.string), ["\u{2192}"])
         XCTAssertEqual(index.search("U+00C5").map(\.entry.string.codePointDescription), ["U+00C5"])
