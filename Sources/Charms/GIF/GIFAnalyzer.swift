@@ -236,7 +236,9 @@ enum GIFAnalyzer: Sendable {
             return Array(0..<frameCount)
         }
 
-        let timing = delays.prefix(frameCount)
+        // GIF delays are whole hundredths of a second. Sum in those units
+        // so samples on a frame boundary pick the frame that just began.
+        let timing = delays.prefix(frameCount).map { ($0 * 100).rounded() }
         let total = timing.reduce(0, +)
         guard total > 0 else {
             return (0..<maximumSampledFrames).map { sample in
@@ -252,13 +254,17 @@ enum GIFAnalyzer: Sendable {
             cumulative.append(sum)
         }
 
-        var indices: [Int] = []
-        for sample in 0..<maximumSampledFrames {
+        // Include both endpoints even if either has zero duration.
+        var indices = [0]
+        for sample in 1..<(maximumSampledFrames - 1) {
             let target = total * Double(sample) / Double(maximumSampledFrames - 1)
             let index = cumulative.firstIndex(where: { $0 > target }) ?? (frameCount - 1)
             if indices.last != index {
                 indices.append(index)
             }
+        }
+        if indices.last != frameCount - 1 {
+            indices.append(frameCount - 1)
         }
         return indices
     }

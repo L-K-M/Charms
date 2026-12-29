@@ -32,6 +32,20 @@ final class GIFAnalyzerTests: XCTestCase {
         XCTAssertEqual(indices, [0, 4, 7])
     }
 
+    func testSamplingKeepsEndpointsWithZeroDelay() {
+        let delays = [0.0, 0.1, 0.1, 0.1, 0.1, 0.1]
+        XCTAssertEqual(GIFAnalyzer.sampledIndices(frameCount: 6, delays: delays), [0, 2, 4, 5])
+        XCTAssertEqual(GIFAnalyzer.sampledIndices(frameCount: 6, delays: delays.reversed()), [0, 1, 3, 5])
+    }
+
+    func testSamplingSelectsTheNewFrameAtExactBoundaries() {
+        // Identical timing ratios put samples at the starts of frames 2 and 4.
+        for delay in [0.1, 0.15, 0.25] {
+            let delays = Array(repeating: delay, count: 6)
+            XCTAssertEqual(GIFAnalyzer.sampledIndices(frameCount: 6, delays: delays), [0, 2, 4, 5])
+        }
+    }
+
     func testSamplingKeepsShortAnimationsWhole() {
         XCTAssertEqual(GIFAnalyzer.sampledIndices(frameCount: 3, delays: [0.1, 0.1, 0.1]), [0, 1, 2])
         XCTAssertEqual(GIFAnalyzer.sampledIndices(frameCount: 1, delays: [0.1]), [0])
@@ -58,6 +72,16 @@ final class GIFAnalyzerTests: XCTestCase {
     }
 
     // MARK: - Decoding
+
+    func testDecodeUsesFrameStartingAtEachExactThird() async throws {
+        let url = try makeGIF(named: "thirds.gif", count: 6, delays: Array(repeating: 0.1, count: 6))
+        let frames = try await GIFAnalyzer.sampledFrames(at: url)
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let expected = try [0, 2, 4, 5].map { index in
+            averageColor(try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, index, nil)))
+        }
+        XCTAssertEqual(frames.map(averageColor), expected)
+    }
 
     func testDecodeBoundsFrames() async throws {
         let url = try makeGIF(named: "bounds.gif", count: 6, delays: [0.05, 0.20, 0.10, 0.40, 0.05, 0.20])
